@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Horti Waste | Horticulture Waste Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f9; --surface:#ffffff; --surface2:#f7f8fa; --border:#e3e7ee;
+    --text:#0e1726; --text2:#2b3a4f; --muted:#667085; --grid:rgba(16,24,40,.07);
+    --accent:#0b6e4f; --accent-soft:#e6f2ed;
+    --ok:#17794a; --ok-soft:#e3f4ea; --bad:#b42318; --bad-soft:#fde8e6;
+    --header:#0b1424; --shadow:0 1px 2px rgba(16,24,40,.05);
+    color-scheme:light;
+  }
+  html[data-theme="dark"]{
+    --bg:#060b14; --surface:#0c1424; --surface2:#101b2e; --border:#1c2a41;
+    --text:#e7edf6; --text2:#c2cddd; --muted:#7d8ca5; --grid:rgba(148,163,184,.1);
+    --accent:#2dd4a0; --accent-soft:rgba(45,212,160,.1);
+    --ok:#34d399; --ok-soft:rgba(52,211,153,.1); --bad:#f87171; --bad-soft:rgba(248,113,113,.1);
+    --header:#050a13; --shadow:none;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+
+  /* Motion */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .enter{animation:fadeUp .35s ease both;animation-delay:var(--d,0ms)}
+  .pane{display:none}
+  .pane.on{display:block;animation:fadeIn .2s ease both}
+  tr.in{animation:fadeIn .25s ease both;animation-delay:var(--d,0ms)}
+  html.no-anim *,html.no-anim *::before,html.no-anim *::after{animation:none!important;transition:none!important}
+
+  /* Header */
+  header{background:var(--header);color:#fff;position:sticky;top:0;z-index:50;border-bottom:1px solid rgba(255,255,255,.06)}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;height:72px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .mono{width:40px;height:40px;border-radius:10px;background:var(--accent);display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;letter-spacing:.02em}
+  .brand h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .brand p{margin:2px 0 0;font-size:12px;color:#94a3b8}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .status{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#cbd5e1;padding:6px 12px;border:1px solid rgba(255,255,255,.12);border-radius:8px}
+  .status .d{width:7px;height:7px;border-radius:50%;background:#34d399;animation:pulse 2.4s infinite}
+  .status.err{color:#fecaca}
+  .status.err .d{background:#f87171;animation:none}
+  .status.paused{color:#fde68a}
+  .status.paused .d{background:#fbbf24;animation:none}
+
+  .btn{font:inherit;font-size:13px;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,filter .15s;white-space:nowrap}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-ghost{background:transparent;color:#e2e8f0;border-color:rgba(255,255,255,.18)}
+  .btn-ghost:hover{background:rgba(255,255,255,.06)}
+  .btn-outline{background:var(--surface);color:var(--text);border-color:var(--border)}
+  .btn-outline:hover{background:var(--surface2)}
+  .btn-block{width:100%}
+
+  main{padding:28px 0 12px}
+
+  /* Summary cards */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+  @media(max-width:960px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:540px){.kpis{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:20px;position:relative;overflow:hidden}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kc,var(--accent))}
+  .kpi .lbl{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .kpi .val{font-size:30px;font-weight:700;margin:8px 0 2px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi .help{font-size:12px;color:var(--muted);line-height:1.45;min-height:34px}
+  .kpi .meta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);gap:8px;margin-top:4px}
+  .pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+  .meter{height:4px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:12px}
+  .meter i{display:block;height:100%;width:0;background:var(--kc,var(--accent));border-radius:4px;transition:width .5s ease}
+
+  /* Tabs */
+  .tabs{display:flex;gap:24px;border-bottom:1px solid var(--border);margin-bottom:20px;overflow-x:auto}
+  .tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;margin-bottom:-1px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:color .15s,border-color .15s;white-space:nowrap}
+  .tab:hover{color:var(--text)}
+  .tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+  .tabhint{font-size:13px;color:var(--muted);margin:-8px 0 18px}
+
+  /* Visits */
+  .panel{padding:0;overflow:hidden}
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--border)}
+  .toolbar h3{margin:0;font-size:15px;font-weight:600}
+  .toolbar p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .search{font:inherit;font-size:13px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;width:260px;outline:none;transition:border-color .15s,box-shadow .15s}
+  .search:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .seg{display:inline-flex;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:3px;flex-wrap:wrap}
+  .seg button{font:inherit;font-size:12px;font-weight:600;color:var(--muted);background:none;border:0;padding:6px 12px;border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
+  .seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  thead th{position:sticky;top:0;background:var(--surface2);text-align:left;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:12px 20px;border-bottom:1px solid var(--border);white-space:nowrap}
+  tbody td{padding:13px 20px;border-bottom:1px solid var(--border);color:var(--text2);white-space:nowrap;font-size:13px}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover td{background:var(--surface2)}
+  td.house{font-weight:600;color:var(--text)}
+  td.notes{color:var(--muted);font-style:italic}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  th.num{text-align:right}
+  html[data-density="compact"] tbody td{padding:9px 20px}
+  .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px}
+  .tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+  .tag.seg-t{background:var(--ok-soft);color:var(--ok)}
+  .tag.mix-t{background:var(--bad-soft);color:var(--bad)}
+  .empty{padding:56px 20px;text-align:center;color:var(--muted)}
+  .empty b{display:block;color:var(--text);font-size:15px;font-weight:600;margin-bottom:6px}
+  .footbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+  .hide-notes .col-notes{display:none}
+  .mcards{display:none}
+
+  /* Phone layout: visits table becomes cards */
+  @media(max-width:700px){
+    .tablewrap{display:none}
+    .mcards{display:block;padding:8px 12px}
+    .search{width:100%}
+    .controls{width:100%}
+    .toolbar{padding:14px}
+    .mcard{border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px;background:var(--surface2)}
+    .mcard .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .mcard .house{font-weight:700;color:var(--text);font-size:15px}
+    .mcard .meta{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6}
+    .mcard .note{font-size:12px;color:var(--muted);font-style:italic;margin-top:6px}
+  }
+  @media(min-width:701px){.mcards{display:none!important}}
+
+  /* Charts */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .span2{grid-column:span 2}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}.span2{grid-column:auto}}
+  .chart h4{margin:0;font-size:14px;font-weight:600}
+  .chart .how{margin:4px 0 14px;font-size:12px;color:var(--muted);line-height:1.5}
+  .cbox{position:relative;height:300px}
+  .cbox.sm{height:240px}
+  .hide-colony #colony-card{display:none}
+  .hide-stats #kpis{display:none}
+
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:28px 0 36px}
+
+  /* Settings drawer */
+  .overlay{position:fixed;inset:0;background:rgba(2,6,23,.5);opacity:0;pointer-events:none;transition:opacity .25s;z-index:90}
+  .overlay.open{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(400px,100%);background:var(--surface);border-left:1px solid var(--border);transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:100;display:flex;flex-direction:column}
+  .drawer.open{transform:none}
+  .dhead{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
+  .dhead h3{margin:0;font-size:16px;font-weight:600}
+  .x{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:4px}
+  .dbody{flex:1;overflow-y:auto;padding:6px 22px}
+  .dfoot{padding:16px 22px;border-top:1px solid var(--border)}
+  .sec{padding:18px 0 6px;border-bottom:1px solid var(--border)}
+  .sec:last-child{border-bottom:0}
+  .sec h4{margin:0 0 8px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;font-size:13px;color:var(--text2)}
+  .row small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .sw{width:40px;height:22px;border-radius:99px;border:0;background:var(--border);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .sw.on{background:var(--accent)}
+  .sw.on::after{transform:translateX(18px)}
+  .txt{font:inherit;font-size:13px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;width:190px;outline:none}
+  .txt:focus{border-color:var(--accent)}
+
+  /* Guide */
+  .guide{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(2,6,23,.55)}
+  .guide.open{display:flex;animation:fadeIn .2s ease both}
+  .gcard{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:min(460px,100%);padding:26px;box-shadow:0 24px 60px -20px rgba(0,0,0,.5)}
+  .gstep{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.08em}
+  .gcard h3{margin:8px 0 8px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+  .gcard p{margin:0;font-size:14px;color:var(--text2);line-height:1.6}
+  .dots{display:flex;gap:6px;margin:22px 0 18px}
+  .dots i{width:8px;height:8px;border-radius:99px;background:var(--border);transition:all .25s}
+  .dots i.on{width:22px;background:var(--accent)}
+  .gbtns{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .skip{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:6px}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--header);color:#fff;font-size:13px;font-weight:500;padding:10px 16px;border-radius:8px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);transition:opacity .2s ease,transform .2s ease;z-index:120}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap head">
+    <div class="brand">
+      <div class="mono">HW</div>
+      <div>
+        <h1>Horti Waste</h1>
+        <p>Horticulture waste collection dashboard</p>
+      </div>
+    </div>
+    <div class="actions">
+      <div id="live" class="status"><span class="d"></span><span id="sync-status">Live</span></div>
+      <button class="btn btn-ghost" id="open-settings">Settings</button>
+      <button class="btn btn-primary" onclick="exportExcel()">Download Excel report</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="kpis" class="kpis">
+    <div class="card kpi enter" style="--d:0ms">
+      <div class="lbl">Total house visits</div>
+      <div class="val" id="stat-visited">0</div>
+      <div class="help">Every house a worker has logged, from all days.</div>
+      <div class="meter"><i id="bar-visited"></i></div>
+    </div>
+    <div class="card kpi enter" style="--d:60ms;--kc:var(--ok)">
+      <div class="lbl">Waste separated</div>
+      <div class="val" id="stat-segregated">0</div>
+      <div class="help">Houses that separated their organic waste correctly.</div>
+      <div class="meter"><i id="bar-seg"></i></div>
+    </div>
+    <div class="card kpi enter" style="--d:120ms;--kc:var(--bad)">
+      <div class="lbl">Mixed trash</div>
+      <div class="val" id="stat-mixed">0</div>
+      <div class="help">Houses that did not separate. These need a follow-up visit.</div>
+      <div class="meter"><i id="bar-mix"></i></div>
+    </div>
+    <div class="card kpi enter" style="--d:180ms">
+      <div class="lbl">Latest visit</div>
+      <div class="val" style="font-size:20px;margin-top:10px" id="stat-date">----</div>
+      <div class="meta"><span id="stat-collector">By: --</span><span class="pill" id="stat-rate">0% separated</span></div>
+    </div>
+  </section>
+
+  <nav class="tabs enter" style="--d:220ms" role="tablist">
+    <button class="tab" data-tab="records">Visits</button>
+    <button class="tab" data-tab="pie">Breakdown</button>
+    <button class="tab" data-tab="graphs">Trends</button>
+  </nav>
+
+  <!-- VISITS -->
+  <section class="pane" id="pane-records">
+    <p class="tabhint">A list of every house visit, newest first. Use the search box or the buttons to find a house.</p>
+    <div class="card panel">
+      <div class="toolbar">
+        <div>
+          <h3>All house visits</h3>
+          <p>Logged by field workers from their phones. Updates automatically.</p>
+        </div>
+        <div class="controls">
+          <input id="search-input" class="search" type="text" placeholder="Search by house, worker or colony">
+          <div class="seg" id="filters">
+            <button class="on" data-filter="all">All</button>
+            <button data-filter="seg">Separated</button>
+            <button data-filter="mix">Mixed</button>
+          </div>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table id="tbl">
+          <thead>
+            <tr><th>House</th><th>Result</th><th>Worker</th><th>Date</th><th>Time</th><th>Colony</th><th class="col-notes">Notes</th></tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <div class="mcards" id="mcards"></div>
+      <div class="footbar" id="more-bar" style="display:none">
+        <span id="more-info"></span>
+        <button class="btn btn-outline" id="load-more">Show more visits</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BREAKDOWN -->
+  <section class="pane" id="pane-pie">
+    <p class="tabhint">Charts showing the overall picture. Hover over any part of a chart to see its exact number.</p>
+    <div class="grid2">
+      <div class="card chart">
+        <h4>Separated or mixed</h4>
+        <p class="how">Out of all visits, how many houses separated their waste (green) and how many did not (red).</p>
+        <div class="cbox"><canvas id="pieStatus"></canvas></div>
+      </div>
+      <div class="card chart">
+        <h4>Visits by worker</h4>
+        <p class="how">The share of house visits each worker has logged. Larger slices mean more visits.</p>
+        <div class="cbox"><canvas id="pieStaff"></canvas></div>
+      </div>
+      <div class="card chart span2" id="colony-card">
+        <h4>Visits by colony</h4>
+        <p class="how">How visits are spread across colonies.</p>
+        <div class="cbox sm"><canvas id="pieColony"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRENDS -->
+  <section class="pane" id="pane-graphs">
+    <p class="tabhint">How things change over time. Each bar is one day.</p>
+    <div class="grid2">
+      <div class="card chart span2">
+        <h4>Visits per day</h4>
+        <p class="how">Green is the number of houses that separated waste. Red is the number of houses that did not. Taller bars mean more visits that day.</p>
+        <div class="cbox"><canvas id="barDaily"></canvas></div>
+      </div>
+      <div class="card chart">
+        <h4>Separation rate over time</h4>
+        <p class="how">The percent of visits that separated waste, day by day. Higher is better.</p>
+        <div class="cbox"><canvas id="lineRate"></canvas></div>
+      </div>
+      <div class="card chart">
+        <h4>Results by worker</h4>
+        <p class="how">For each worker, how many visits were separated and how many were mixed.</p>
+        <div class="cbox"><canvas id="barStaff"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Horti Waste • Horticulture waste collection dashboard</footer>
+</main>
+
+<!-- Settings drawer -->
+<div class="overlay" id="ov"></div>
+<aside class="drawer" id="drawer" aria-label="Settings">
+  <div class="dhead">
+    <h3>Settings</h3>
+    <button class="x" id="close-settings" aria-label="Close">✕</button>
+  </div>
+  <div class="dbody" id="settings-body"></div>
+  <div class="dfoot"><button class="btn btn-outline btn-block" id="reset-settings">Restore default settings</button></div>
+</aside>
+
+<!-- First-visit guide -->
+<div class="guide" id="guide" role="dialog" aria-modal="true" aria-labelledby="g-title">
+  <div class="gcard">
+    <div class="gstep" id="g-step">Step 1 of 5</div>
+    <h3 id="g-title"></h3>
+    <p id="g-text"></p>
+    <div class="dots" id="g-dots"></div>
+    <div class="gbtns">
+      <button class="skip" id="g-skip">Skip guide</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" id="g-back">Back</button>
+        <button class="btn btn-primary" id="g-next">Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, onSnapshot, query } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyB_uyAQmQpnH_QhBp2yq58ayWNnSdwDEG8",
+    authDomain: "horti2-46232.firebaseapp.com",
+    projectId: "horti2-46232",
+    storageBucket: "horti2-46232.firebasestorage.app",
+    messagingSenderId: "1053718354283"
+    // Optional for Firestore: register a Web app in Firebase Console and add your web appId here:
+    // appId: "1:1053718354283:web:YOUR_WEB_APP_ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // ---------- Settings ----------
+  const DEFAULTS = {
+    theme: "system", density: "comfy", animations: true,
+    pageSize: 25, showNotes: true, defaultTab: "records", live: true,
+    chartDays: 14, barStyle: "pill", legend: "bottom",
+    showColony: true, showStats: true,
+    exportPrefix: "HortiWaste_Report"
+  };
+  const KEY = "horti_dashboard_settings";
+  const GUIDE_KEY = "horti_guide_seen";
+  let S = { ...DEFAULTS };
+  try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+  const SCHEMA = [
+    { section: "Appearance", items: [
+      { key: "theme", label: "Theme", hint: "System follows your phone or computer setting.", type: "seg", options: [["system","System"],["light","Light"],["dark","Dark"]] },
+      { key: "density", label: "Row spacing", hint: "Compact fits more visits on screen.", type: "seg", options: [["comfy","Comfortable"],["compact","Compact"]] }
+    ]},
+    { section: "Animations", items: [
+      { key: "animations", label: "Show animations", hint: "Charts and numbers animate when they appear.", type: "toggle" }
+    ]},
+    { section: "Visits list", items: [
+      { key: "pageSize", label: "Visits per page", hint: "How many visits show before you press 'Show more'.", type: "seg", options: [[10,"10"],[25,"25"],[50,"50"],[100,"100"]] },
+      { key: "showNotes", label: "Show notes", hint: "Displays the notes column from the worker's entry.", type: "toggle" },
+      { key: "defaultTab", label: "Open this tab first", hint: "The tab you see when the dashboard opens.", type: "seg", options: [["records","Visits"],["pie","Breakdown"],["graphs","Trends"]] },
+      { key: "live", label: "Update automatically", hint: "Turn off to freeze the screen while you review data.", type: "toggle" }
+    ]},
+    { section: "Charts", items: [
+      { key: "chartDays", label: "Days shown in Trends", hint: "How many recent days the Trends charts include.", type: "seg", options: [[7,"7 days"],[14,"14 days"],[30,"30 days"],[0,"All"]] },
+      { key: "barStyle", label: "Bar style", hint: "Rounded pills or square bars.", type: "seg", options: [["pill","Pill"],["round","Rounded"],["square","Square"]] },
+      { key: "legend", label: "Label position", hint: "Where the colour labels appear under charts.", type: "seg", options: [["bottom","Bottom"],["top","Top"],["right","Right"]] },
+      { key: "showColony", label: "Show colony chart", hint: "Turn off if you only work in one colony.", type: "toggle" },
+      { key: "showStats", label: "Show top summary cards", hint: "The four numbers at the top of the page.", type: "toggle" }
+    ]},
+    { section: "Excel report", items: [
+      { key: "exportPrefix", label: "File name", hint: "The start of the name for downloaded reports.", type: "text" }
+    ]}
+  ];
+
+  // ---------- Guide steps ----------
+  const STEPS = [
+    { title: "Welcome", text: "This page shows every house visit that field workers log from their phones. It updates by itself, so you never need to refresh." },
+    { title: "The four numbers at the top", text: "Total visits, waste separated, mixed trash and the latest visit. Mixed trash is the number to watch, because those houses need a follow-up." },
+    { title: "Visits tab", text: "Search by house, worker or colony. Use 'Separated' or 'Mixed' to see one group only. Press 'Show more visits' to see older entries." },
+    { title: "Breakdown and Trends", text: "Breakdown shows the overall share. Trends shows change over time. Hover over any chart to see the exact number." },
+    { title: "Reports and settings", text: "Download Excel report saves a full workbook of all visits and summaries. Settings lets you change the look and layout. You can reopen this guide from Settings anytime." }
+  ];
+  let gStep = 0;
+
+  function renderGuide(){
+    const s = STEPS[gStep];
+    $("g-step").innerText = `Step ${gStep + 1} of ${STEPS.length}`;
+    $("g-title").innerText = s.title;
+    $("g-text").innerText = s.text;
+    $("g-dots").innerHTML = STEPS.map((_, i) => `<i class="${i === gStep ? "on" : ""}"></i>`).join("");
+    $("g-back").style.visibility = gStep === 0 ? "hidden" : "visible";
+    $("g-next").innerText = gStep === STEPS.length - 1 ? "Finish" : "Next";
+  }
+  function openGuide(){ gStep = 0; renderGuide(); $("guide").classList.add("open"); }
+  function closeGuide(){ $("guide").classList.remove("open"); try { localStorage.setItem(GUIDE_KEY, "1"); } catch {} }
+  $("g-next").addEventListener("click", () => { if (gStep < STEPS.length - 1) { gStep++; renderGuide(); } else closeGuide(); });
+  $("g-back").addEventListener("click", () => { if (gStep > 0) { gStep--; renderGuide(); } });
+  $("g-skip").addEventListener("click", closeGuide);
+
+  // ---------- State ----------
+  let records = [];        // all visits in the database
+  let view = [];           // visits shown on the page
+  let summaryFallback = null;
+  let visible = S.pageSize;
+  let filter = "all";
+  let search = "";
+  let firstRender = true;
+  let activeTab = "records";
+  const charts = {};
+  const PANES = { pie: ["pieStatus", "pieStaff", "pieColony"], graphs: ["barDaily", "lineRate", "barStaff"] };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  
+  // Robust boolean & string status accessor for Segregated vs Mixed
+  const isSeg = (r) => {
+    if (r.isSegregated === true) return true;
+    const statusStr = String(r.Status || r.status || "").toLowerCase();
+    return statusStr.includes("segregated") || statusStr === "separated" || statusStr === "clean";
+  };
+  
+  const houseValOf = (r) => r.House || r.house || r.address || "-";
+  const loggedByOf = (r) => r.LoggedBy || r.loggedBy || r.collector || r.worker || "Worker";
+  const dateOf = (r) => r.Date || r.date || "-";
+  const timeOf = (r) => r.Time || r.time || "-";
+  const colonyOf = (r) => r.Colony || r.colony || "Horti Waste";
+  const notesOf = (r) => r.Notes || r.notes || "-";
+
+  const todayStr = () => new Date().toLocaleDateString("en-CA");
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const PALETTE = ["#0b6e4f","#1d4ed8","#7c3aed","#b45309","#0e7490","#be185d","#4b5563","#65a30d","#9333ea","#0284c7"];
+
+  window.liveRecords = [];
+
+  // ---------- Theme ----------
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const resolvedTheme = () => S.theme === "system" ? (systemDark.matches ? "dark" : "light") : S.theme;
+  function applyTheme(){
+    document.documentElement.dataset.theme = resolvedTheme();
+    if (typeof Chart !== "undefined") {
+      Chart.defaults.color = cssVar("--muted");
+      Chart.defaults.borderColor = cssVar("--grid");
+      Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+    }
+  }
+  systemDark.addEventListener?.("change", () => {
+    if (S.theme === "system") { applyTheme(); renderPane(activeTab, true); }
+  });
+
+  // ---------- Firestore: visits ----------
+  onSnapshot(
+    query(collection(db, "waste_collections")),
+    (snapshot) => {
+      const list = [];
+      snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      records = list;
+      window.liveRecords = list;
+      $("live").classList.remove("err");
+      if (S.live || firstRender) {
+        view = list;
+        refresh(firstRender);
+        firstRender = false;
+      }
+    },
+    (err) => {
+      console.error("Firestore error:", err.code, err.message);
+      $("sync-status").innerText = "Cannot read database";
+      $("live").classList.add("err");
+      $("mcards").innerHTML = "";
+      $("more-bar").style.display = "none";
+      $("table-body").innerHTML = `<tr><td colspan="7" class="empty"><b>Cannot read visits from the database</b>Error: ${esc(err.code || err.message)}. Check the Firestore security rules and internet connection.</td></tr>`;
+    }
+  );
+
+  // Fallback listener on daily_summaries if individual house records collection is empty
+  onSnapshot(
+    query(collection(db, "daily_summaries")),
+    (snapshot) => {
+      let latest = null;
+      snapshot.forEach((d) => {
+        const data = d.data();
+        if (!latest || (data.Date || data.date || d.id) >= (latest.Date || latest.date || latest.id)) {
+          latest = { id: d.id, ...data };
+        }
+      });
+      summaryFallback = latest;
+      if (records.length === 0) {
+        renderStats();
+      }
+    },
+    (err) => console.warn("daily_summaries listener warning:", err.message)
+  );
+
+  // ---------- Rendering: visits ----------
+  function refresh(anim = false){
+    renderStats();
+    renderTable(anim);
+    renderPane(activeTab, false);
+  }
+
+  function countTo(id, to){
+    const el = $(id);
+    const from = Number(el.dataset.v || 0);
+    el.dataset.v = to;
+    if (!S.animations || from === to) { el.textContent = to; return; }
+    const t0 = performance.now(), dur = 500;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function renderStats(){
+    if (view.length > 0) {
+      const total = view.length;
+      const seg = view.filter(isSeg).length;
+      const mix = total - seg;
+      const rate = total ? Math.round((seg / total) * 100) : 0;
+      countTo("stat-visited", total);
+      countTo("stat-segregated", seg);
+      countTo("stat-mixed", mix);
+      $("stat-rate").innerText = `${rate}% separated`;
+      $("bar-visited").style.width = total ? "100%" : "0%";
+      $("bar-seg").style.width = rate + "%";
+      $("bar-mix").style.width = (total ? 100 - rate : 0) + "%";
+      $("stat-date").innerText = dateOf(view[0]);
+      $("stat-collector").innerText = `By: ${loggedByOf(view[0])}`;
+    } else if (summaryFallback) {
+      const total = summaryFallback.TotalVisited ?? summaryFallback.totalVisited ?? summaryFallback.totalHouses ?? summaryFallback.visits ?? 0;
+      const seg = summaryFallback.TotalSegregated ?? summaryFallback.totalSegregated ?? summaryFallback.segregatedCount ?? summaryFallback.separated ?? 0;
+      const mix = summaryFallback.TotalMixed ?? summaryFallback.totalMixed ?? summaryFallback.mixedCount ?? summaryFallback.mixed ?? (total - seg);
+      const rate = total ? Math.round((seg / total) * 100) : 0;
+      countTo("stat-visited", total);
+      countTo("stat-segregated", seg);
+      countTo("stat-mixed", mix);
+      $("stat-rate").innerText = `${rate}% separated`;
+      $("bar-visited").style.width = total ? "100%" : "0%";
+      $("bar-seg").style.width = rate + "%";
+      $("bar-mix").style.width = (total ? 100 - rate : 0) + "%";
+      $("stat-date").innerText = summaryFallback.Date || summaryFallback.date || summaryFallback.id || todayStr();
+      $("stat-collector").innerText = `By: ${summaryFallback.LastUpdatedBy || summaryFallback.lastUpdatedBy || summaryFallback.loggedBy || "Worker"}`;
+    } else {
+      countTo("stat-visited", 0);
+      countTo("stat-segregated", 0);
+      countTo("stat-mixed", 0);
+      $("stat-rate").innerText = `0% separated`;
+      $("bar-visited").style.width = "0%";
+      $("bar-seg").style.width = "0%";
+      $("bar-mix").style.width = "0%";
+      $("stat-date").innerText = "No visits yet";
+      $("stat-collector").innerText = "By: --";
+    }
+  }
+
+  function filtered(){
+    const q = search.toLowerCase();
+    return view.filter(r => {
+      if (filter === "seg" && !isSeg(r)) return false;
+      if (filter === "mix" && isSeg(r)) return false;
+      if (!q) return true;
+      return [houseValOf(r), isSeg(r) ? "separated segregated" : "mixed", loggedByOf(r), dateOf(r), colonyOf(r), notesOf(r)].join(" ").toLowerCase().includes(q);
+    });
+  }
+
+  function emptyMessage(){
+    if (records.length === 0)
+      return `<b>No visits logged yet</b>Each house visit appears here automatically when a worker submits it from their phone.`;
+    if (view.length === 0)
+      return `<b>Updates are paused</b>Turn on "Update automatically" in Settings to see the latest visits.`;
+    return `<b>No visits match your search</b>Try a different house number, or clear the search box and choose "All".`;
+  }
+
+  function renderTable(anim = false){
+    const body = $("table-body");
+    const mc = $("mcards");
+    const rows = filtered();
+
+    if (rows.length === 0){
+      body.innerHTML = `<tr><td colspan="7" class="empty">${emptyMessage()}</td></tr>`;
+      mc.innerHTML = `<div class="empty">${emptyMessage()}</div>`;
+      $("more-bar").style.display = "none";
+      return;
+    }
+
+    const shown = rows.slice(0, visible);
+    body.innerHTML = shown.map((r, i) => {
+      const tag = isSeg(r)
+        ? `<span class="tag seg-t">Separated</span>`
+        : `<span class="tag mix-t">Mixed trash</span>`;
+      const cls = anim && S.animations ? "in" : "";
+      return `
+        <tr class="${cls}" style="--d:${Math.min(i * 20, 300)}ms">
+          <td class="house">${esc(houseValOf(r))}</td>
+          <td>${tag}</td>
+          <td>${esc(loggedByOf(r))}</td>
+          <td>${esc(dateOf(r))}</td>
+          <td>${esc(timeOf(r))}</td>
+          <td>${esc(colonyOf(r))}</td>
+          <td class="col-notes notes">${esc(notesOf(r))}</td>
+        </tr>`;
+    }).join("");
+
+    mc.innerHTML = shown.map(r => `
+      <div class="mcard">
+        <div class="top">
+          <span class="house">House ${esc(houseValOf(r))}</span>
+          ${isSeg(r) ? `<span class="tag seg-t">Separated</span>` : `<span class="tag mix-t">Mixed trash</span>`}
+        </div>
+        <div class="meta">${esc(dateOf(r))} at ${esc(timeOf(r))} • ${esc(loggedByOf(r))}<br>${esc(colonyOf(r))}</div>
+        ${S.showNotes && notesOf(r) !== "-" ? `<div class="note">${esc(notesOf(r))}</div>` : ""}
+      </div>`).join("");
+
+    const left = rows.length - shown.length;
+    $("more-bar").style.display = rows.length > S.pageSize ? "flex" : "none";
+    $("more-info").innerText = `Showing ${shown.length} of ${rows.length} visits`;
+    $("load-more").style.display = left > 0 ? "inline-block" : "none";
+    $("load-more").innerText = left > 0 ? `Show ${Math.min(left, S.pageSize)} more visits` : "All visits shown";
+  }
+
+  const countBy = (list, fn) => list.reduce((m, r) => { const k = fn(r); m[k] = (m[k] || 0) + 1; return m; }, {});
+
+  // ---------- Chart configs: visits ----------
+  function buildConfigs(){
+    const SEG = cssVar("--ok"), MIX = cssVar("--bad"), ACC = cssVar("--accent");
+    const legend = { position: S.legend, labels: { boxWidth: 10, boxHeight: 10, padding: 14, usePointStyle: true } };
+    const R = { pill: 999, round: 6, square: 0 }[S.barStyle];
+    const bar = { borderSkipped: false, maxBarThickness: 30 };
+
+    const segCount = view.filter(isSeg).length;
+    const staff = countBy(view, r => loggedByOf(r));
+    const colony = countBy(view, r => colonyOf(r));
+
+    const byDate = {};
+    view.forEach(r => {
+      const d = dateOf(r);
+      byDate[d] = byDate[d] || { seg: 0, mix: 0 };
+      isSeg(r) ? byDate[d].seg++ : byDate[d].mix++;
+    });
+    const allDates = Object.keys(byDate).sort();
+    const dates = S.chartDays ? allDates.slice(-S.chartDays) : allDates;
+
+    const stackRadius = (isTop) => (ctx) => {
+      const day = byDate[dates[ctx.dataIndex]] || { seg: 0, mix: 0 };
+      if (isTop) return { topLeft: R, topRight: R, bottomLeft: 0, bottomRight: 0 };
+      const top = day.mix === 0 ? R : 0;
+      return { topLeft: top, topRight: top, bottomLeft: R, bottomRight: R };
+    };
+
+    const staffSeg = {}, staffMix = {};
+    view.forEach(r => {
+      const k = loggedByOf(r);
+      staffSeg[k] = staffSeg[k] || 0;
+      staffMix[k] = staffMix[k] || 0;
+      isSeg(r) ? staffSeg[k]++ : staffMix[k]++;
+    });
+    const names = Object.keys(staffSeg);
+
+    return {
+      pieStatus: {
+        type: "doughnut",
+        data: { labels: ["Separated", "Mixed trash"],
+          datasets: [{ data: [segCount, view.length - segCount], backgroundColor: [SEG, MIX], borderWidth: 0 }] },
+        options: { cutout: "66%", plugins: { legend } }
+      },
+      pieStaff: {
+        type: "doughnut",
+        data: { labels: Object.keys(staff), datasets: [{ data: Object.values(staff), backgroundColor: PALETTE, borderWidth: 0 }] },
+        options: { cutout: "55%", plugins: { legend } }
+      },
+      pieColony: {
+        type: "doughnut",
+        data: { labels: Object.keys(colony), datasets: [{ data: Object.values(colony), backgroundColor: PALETTE, borderWidth: 0 }] },
+        options: { cutout: "55%", plugins: { legend } }
+      },
+      barDaily: {
+        type: "bar",
+        data: { labels: dates, datasets: [
+          { label: "Separated", data: dates.map(d => byDate[d].seg), backgroundColor: SEG, stack: "s",
+            borderRadius: stackRadius(false), ...bar },
+          { label: "Mixed trash", data: dates.map(d => byDate[d].mix), backgroundColor: MIX, stack: "s",
+            borderRadius: stackRadius(true), ...bar }
+        ]},
+        options: { plugins: { legend }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } }
+      },
+      lineRate: {
+        type: "line",
+        data: { labels: dates, datasets: [{
+          label: "Separated %",
+          data: dates.map(d => Math.round((byDate[d].seg / (byDate[d].seg + byDate[d].mix)) * 100)),
+          borderColor: ACC, backgroundColor: "rgba(45,212,160,.08)", fill: true, tension: .3,
+          pointRadius: 3, pointBackgroundColor: ACC, borderWidth: 2
+        }]},
+        options: { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { callback: v => v + "%" } }, x: { grid: { display: false } } } }
+      },
+      barStaff: {
+        type: "bar",
+        data: { labels: names, datasets: [
+          { label: "Separated", data: names.map(n => staffSeg[n]), backgroundColor: SEG, borderRadius: R, ...bar },
+          { label: "Mixed trash", data: names.map(n => staffMix[n]), backgroundColor: MIX, borderRadius: R, ...bar }
+        ]},
+        options: { plugins: { legend }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } }
+      }
+    };
+  }
+
+  function animationFor(type){
+    if (!S.animations) return false;
+    if (type === "doughnut") return { animateRotate: true, animateScale: false, duration: 1100, easing: "easeOutCubic" };
+    if (type === "line") return { duration: 1200, easing: "easeOutQuart" };
+    return {
+      duration: 900,
+      easing: "easeOutQuart",
+      delay: (ctx) => ctx.type === "data" && ctx.mode === "default" ? ctx.dataIndex * 40 : 0
+    };
+  }
+
+  function destroyChart(id){
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  }
+
+  function renderPane(name, replay){
+    const ids = PANES[name];
+    if (!ids || !view.length) return;
+    const configs = buildConfigs();
+    ids.forEach(id => {
+      const cfg = configs[id];
+      if (replay || !charts[id]) {
+        destroyChart(id);
+        charts[id] = new Chart($(id), { ...cfg, options: { ...cfg.options, animation: animationFor(cfg.type) } });
+      } else {
+        charts[id].data = cfg.data;
+        charts[id].options = { ...cfg.options, animation: false };
+        charts[id].update();
+      }
+    });
+  }
+
+  // ---------- Settings ----------
+  function applyLayout(){
+    const root = document.documentElement;
+    root.dataset.density = S.density;
+    root.classList.toggle("no-anim", !S.animations);
+    document.body.classList.toggle("hide-colony", !S.showColony);
+    document.body.classList.toggle("hide-stats", !S.showStats);
+    $("tbl").classList.toggle("hide-notes", !S.showNotes);
+    $("live").classList.toggle("paused", !S.live);
+    $("sync-status").innerText = S.live ? "Live" : "Updates paused";
+    if (S.live || !view.length) view = records;
+  }
+
+  const CHART_KEYS = new Set(["theme", "animations", "barStyle", "legend", "chartDays"]);
+
+  function applySettings(changedKey){
+    applyLayout();
+    applyTheme();
+    visible = S.pageSize;
+    renderStats();
+    renderTable(false);
+    const replay = !changedKey || CHART_KEYS.has(changedKey);
+    renderPane(activeTab, replay);
+  }
+
+  function buildSettings(){
+    $("settings-body").innerHTML = SCHEMA.map(sec => `
+      <div class="sec">
+        <h4>${sec.section}</h4>
+        ${sec.items.map(it => {
+          let control;
+          if (it.type === "toggle") {
+            control = `<button class="sw ${S[it.key] ? "on" : ""}" data-tog="${it.key}" aria-label="${it.label}"></button>`;
+          } else if (it.type === "text") {
+            control = `<input class="txt" data-txt="${it.key}" value="${esc(S[it.key])}">`;
+          } else {
+            control = `<div class="seg">${it.options.map(([v, l]) =>
+              `<button data-k="${it.key}" data-v="${v}" class="${String(S[it.key]) === String(v) ? "on" : ""}">${l}</button>`
+            ).join("")}</div>`;
+          }
+          return `<div class="row"><div>${it.label}<small>${it.hint}</small></div>${control}</div>`;
+        }).join("")}
+      </div>`).join("") + `
+      <div class="sec">
+        <h4>Help</h4>
+        <div class="row"><div>Intro guide<small>Walk through what each part of this page means.</small></div>
+        <button class="btn btn-outline" id="show-guide">Show guide</button></div>
+      </div>`;
+    $("show-guide").addEventListener("click", () => { closeSettings(); openGuide(); });
+  }
+
+  function commit(key){
+    saveSettings();
+    applySettings(key);
+    const body = $("settings-body");
+    const st = body.scrollTop;
+    buildSettings();
+    body.scrollTop = st;
+    toast("Saved");
+  }
+
+  let toastTimer;
+  function toast(msg){
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+
+  $("settings-body").addEventListener("click", (e) => {
+    const seg = e.target.closest("[data-k]");
+    const tog = e.target.closest("[data-tog]");
+    if (seg) {
+      const k = seg.dataset.k;
+      S[k] = typeof DEFAULTS[k] === "number" ? Number(seg.dataset.v) : seg.dataset.v;
+      commit(k);
+    }
+    if (tog) {
+      const k = tog.dataset.tog;
+      S[k] = !S[k];
+      commit(k);
+    }
+  });
+
+  $("settings-body").addEventListener("input", (e) => {
+    if (e.target.dataset.txt) {
+      const k = e.target.dataset.txt;
+      S[k] = e.target.value.replace(/[\\/:*?"<>|]/g, "").trim() || DEFAULTS[k];
+      saveSettings();
+    }
+  });
+
+  $("reset-settings").addEventListener("click", () => {
+    S = { ...DEFAULTS };
+    saveSettings();
+    applyLayout();
+    applyTheme();
+    visible = S.pageSize;
+    renderStats();
+    renderTable(false);
+    renderPane(activeTab, true);
+    buildSettings();
+    toast("Default settings restored");
+  });
+
+  const openSettings = () => { buildSettings(); $("drawer").classList.add("open"); $("ov").classList.add("open"); };
+  const closeSettings = () => { $("drawer").classList.remove("open"); $("ov").classList.remove("open"); };
+  $("open-settings").addEventListener("click", openSettings);
+  $("close-settings").addEventListener("click", closeSettings);
+  $("ov").addEventListener("click", closeSettings);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { closeSettings(); closeGuide(); }
+  });
+
+  // ---------- Tabs ----------
+  function setTab(name){
+    activeTab = name;
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+    document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + name));
+    Object.keys(PANES).forEach(p => { if (p !== name) PANES[p].forEach(destroyChart); });
+    renderPane(name, true);
+  }
+  document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+
+  document.querySelectorAll("#filters button").forEach(btn => btn.addEventListener("click", () => {
+    document.querySelectorAll("#filters button").forEach(b => b.classList.remove("on"));
+    btn.classList.add("on");
+    filter = btn.dataset.filter;
+    visible = S.pageSize;
+    renderTable(true);
+  }));
+
+  $("search-input").addEventListener("input", (e) => {
+    search = e.target.value.trim();
+    visible = S.pageSize;
+    renderTable(true);
+  });
+
+  $("load-more").addEventListener("click", () => {
+    visible += S.pageSize;
+    renderTable(true);
+  });
+
+  // ---------- Excel export (styled workbook built with ExcelJS) ----------
+  window.exportExcel = async function(){
+    if (!records.length) return alert("There are no visits to download yet.");
+    if (typeof ExcelJS === "undefined") return alert("The Excel library did not load. Check your internet connection and try again.");
+
+    const C = {
+      green: "FF0B6E4F", greenDark: "FF073D2C", light: "FFF3F8F5", white: "FFFFFFFF",
+      ink: "FF0E1726", muted: "FF667085", line: "FFDDE5DF",
+      okBg: "FFE3F4EA", okFg: "FF17794A", badBg: "FFFDE8E6", badFg: "FFB42318",
+      blue: "FF1D4ED8", mint: "FFBBF7D0", rose: "FFFDE8E6"
+    };
+    const thin = { style: "thin", color: { argb: C.line } };
+    const box = { top: thin, bottom: thin, left: thin, right: thin };
+    const solid = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+
+    const today = todayStr();
+    const total = records.length;
+    const segN = records.filter(isSeg).length;
+    const mixN = total - segN;
+    const HR = 4;
+    const last = HR + (total || 1);
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Horti Waste";
+    wb.created = new Date();
+
+    function titleBlock(ws, title, sub, span){
+      ws.mergeCells(1, 1, 1, span);
+      const t = ws.getCell(1, 1);
+      t.value = title;
+      t.font = { name: "Calibri", bold: true, size: 18, color: { argb: C.greenDark } };
+      t.alignment = { vertical: "middle", indent: 1 };
+      ws.getRow(1).height = 36;
+      ws.mergeCells(2, 1, 2, span);
+      const s = ws.getCell(2, 1);
+      s.value = sub;
+      s.font = { name: "Calibri", italic: true, size: 10, color: { argb: C.muted } };
+      s.alignment = { vertical: "middle", indent: 1 };
+      ws.getRow(2).height = 20;
+      ws.getRow(3).height = 8;
+    }
+
+    function header(ws, headers, headerRow = HR){
+      ws.getRow(headerRow).height = 26;
+      headers.forEach((h, i) => {
+        const c = ws.getCell(headerRow, i + 1);
+        c.value = h;
+        c.font = { name: "Calibri", bold: true, size: 11, color: { argb: C.white } };
+        c.fill = solid(C.green);
+        c.alignment = { vertical: "middle", horizontal: i <= 1 ? "left" : "center", indent: i === 0 ? 1 : 0 };
+        c.border = box;
+      });
+    }
+
+    function body(ws, r, i, vals, fmts){
+      vals.forEach((v, ci) => {
+        const c = ws.getCell(r, ci + 1);
+        c.value = v;
+        c.font = { name: "Calibri", size: 11, color: { argb: C.ink } };
+        c.alignment = { vertical: "middle", horizontal: ci <= 1 ? "left" : "center", indent: ci === 0 ? 1 : 0 };
+        c.border = box;
+        if (i % 2 === 1) c.fill = solid(C.light);
+        if (fmts && fmts[ci]) c.numFmt = fmts[ci];
+      });
+      ws.getRow(r).height = 20;
+    }
+
+    // ----- Visits -----
+    const wsR = wb.addWorksheet("Visits", { views: [{ state: "frozen", ySplit: HR }] });
+    wsR.properties.tabColor = { argb: C.green };
+    titleBlock(wsR, "House Visits", `Horti Waste  •  ${total} visits  •  Downloaded ${today}`, 7);
+    header(wsR, ["House", "Result", "Worker", "Date", "Time", "Colony", "Notes"]);
+    [16, 20, 24, 14, 12, 32, 40].forEach((w, i) => { wsR.getColumn(i + 1).width = w; });
+
+    records.forEach((r, i) => {
+      const seg = isSeg(r);
+      const row = HR + 1 + i;
+      body(wsR, row, i, [houseValOf(r), seg ? "Separated" : "Mixed trash", loggedByOf(r), dateOf(r), timeOf(r), colonyOf(r), notesOf(r)]);
+      const sc = wsR.getCell(row, 2);
+      sc.font = { name: "Calibri", bold: true, size: 11, color: { argb: seg ? C.okFg : C.badFg } };
+      sc.fill = solid(seg ? C.okBg : C.badBg);
+    });
+    if (total > 0) wsR.autoFilter = `A${HR}:G${last}`;
+
+    // ----- Summary -----
+    const wsS = wb.addWorksheet("Summary", { views: [{ showGridLines: false }] });
+    wsS.properties.tabColor = { argb: C.greenDark };
+    [3, 34, 20, 20].forEach((w, i) => { wsS.getColumn(i + 1).width = w; });
+    titleBlock(wsS, "Horticulture Waste Summary", `Horti Waste  •  Generated ${today}`, 4);
+    header(wsS, [" ", "Measure", "Value", "Share"]);
+
+    const staffMap = {};
+    records.forEach(r => {
+      const k = loggedByOf(r);
+      staffMap[k] = staffMap[k] || { t: 0, s: 0 };
+      staffMap[k].t++;
+      if (isSeg(r)) staffMap[k].s++;
+    });
+    const staffRows = Object.entries(staffMap).sort((a, b) => b[1].t - a[1].t);
+
+    const dayMap = {};
+    records.forEach(r => {
+      const k = dateOf(r);
+      dayMap[k] = dayMap[k] || { t: 0, s: 0 };
+      dayMap[k].t++;
+      if (isSeg(r)) dayMap[k].s++;
+    });
+    const dayRows = Object.keys(dayMap).sort().map(k => [k, dayMap[k]]);
+
+    const pct = "0.0%", num = "#,##0";
+    body(wsS, 5, 0, [" ", "Total visits",
+      total > 0 ? { formula: `COUNTA(Visits!A${HR + 1}:A${last})`, result: total } : 0,
+      { formula: `IFERROR(C5/C5,0)`, result: 1 }], [undefined, undefined, num, pct]);
+    body(wsS, 6, 1, [" ", "Waste separated",
+      total > 0 ? { formula: `COUNTIF(Visits!B${HR + 1}:B${last},"Separated")`, result: segN } : 0,
+      { formula: `IFERROR(C6/C5,0)`, result: total ? segN / total : 0 }], [undefined, undefined, num, pct]);
+    body(wsS, 7, 0, [" ", "Mixed trash (needs follow-up)",
+      { formula: `C5-C6`, result: mixN },
+      { formula: `IFERROR(C7/C5,0)`, result: total ? mixN / total : 0 }], [undefined, undefined, num, pct]);
+    body(wsS, 8, 1, [" ", "Workers", staffRows.length, ""], [undefined, undefined, num]);
+    body(wsS, 9, 0, [" ", "Colonies", new Set(records.map(r => colonyOf(r))).size, ""], [undefined, undefined, num]);
+    body(wsS, 10, 1, [" ", "Most visits by", staffRows[0] ? staffRows[0][0] : "-", ""]);
+    body(wsS, 11, 0, [" ", "Period covered", dayRows.length ? `${dayRows[0][0]}  to  ${dayRows[dayRows.length - 1][0]}` : "-", ""]);
+
+    wsS.addConditionalFormatting({
+      ref: "D5:D7",
+      rules: [{ type: "dataBar", cfvo: [{ type: "num", value: 0 }, { type: "num", value: 1 }], color: { argb: "FF34D399" } }]
+    });
+
+    wb.worksheets.forEach(ws => {
+      ws.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${S.exportPrefix}_${today}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("Report downloaded");
+  };
+
+  // ---------- Init ----------
+  applyLayout();
+  applyTheme();
+  const initialTab = document.querySelector(`.tab[data-tab="${S.defaultTab}"]`) ? S.defaultTab : "records";
+  activeTab = initialTab;
+  setTab(initialTab);
+  if (!localStorage.getItem(GUIDE_KEY)) openGuide();
+</script>
+</body>
+</html>

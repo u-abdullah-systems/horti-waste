@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Waste collection logs for household waste monitoring
+    match /waste_collections/{docId} {
+      // Allow reading so public web dashboards can display real-time metrics
+      allow read: if true;
+      // Allow creating and updating collection logs from the mobile app
+      allow create, update: if true;
+      // Restrict deletion to authenticated admin users
+      allow delete: if request.auth != null;
+    }
+
+    // Daily summary analytics documents
+    match /daily_summaries/{docId} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if request.auth != null;
+    }
+
+    // Device access registration & approval requests (used by mobile app and HTML admin dashboard)
+    match /device_approvals/{docId} {
+      allow read, create, update, delete: if true;
+    }
+
+    // Deny all access to any unlisted collections or sensitive system paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

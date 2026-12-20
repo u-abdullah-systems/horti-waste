@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Horti Waste</string>
+    <string name="colony_name">Horti Waste</string>
+    <string name="section_horticulture">Horticulture Waste Tracking</string>
+    <string name="approval_checking_title">Checking Device Access</string>
+    <string name="approval_checking_subtitle">Verifying authorization with the admin dashboard…</string>
+    <string name="approval_register_title">Device Registration</string>
+    <string name="approval_register_subtitle">Enter your name to send an access request to the administrator dashboard.</string>
+    <string name="approval_pending_title">Waiting for Approval</string>
+    <string name="approval_pending_subtitle">Your request has been sent to the admin dashboard. This app will unlock automatically once approved.</string>
+    <string name="approval_blocked_title">Device Access Blocked</string>
+    <string name="approval_blocked_subtitle">This device has been blocked by the administrator. Contact your supervisor to restore access.</string>
+    <string name="settings_title">App Settings</string>
+    <string name="settings_open_desc">Open App Settings</string>
+    <string name="settings_logout_title">Log Out Device?</string>
+    <string name="settings_logout_message">This will sign out your current session and unlink this device. A supervisor will need to approve the device again when logging back in.</string>
+</resources>

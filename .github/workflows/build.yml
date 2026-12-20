@@ -1,0 +1,106 @@
+name: Build Android Debug APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_dir:
+        description: 'Android project directory (leave empty to auto-detect)'
+        required: false
+        default: ''
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    name: Build & Package Debug APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Locate & Setup Project Directory
+        id: setup-dir
+        run: |
+          INPUT_DIR="${{ github.event.inputs.project_dir }}"
+          if [ -n "$INPUT_DIR" ] && [ -d "$INPUT_DIR" ]; then
+            TARGET_DIR="$INPUT_DIR"
+          else
+            # Search for directory containing settings.gradle(.kts) or app/build.gradle.kts
+            TARGET_DIR=$(find . -maxdepth 3 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -exec dirname {} \; | head -n 1)
+            if [ -z "$TARGET_DIR" ]; then
+              # Fallback: locate directory containing app/build.gradle(.kts)
+              APP_PARENT=$(find . -maxdepth 3 -path "*/app/build.gradle*" -exec dirname {} \; | sed 's/\/app$//' | head -n 1)
+              TARGET_DIR="${APP_PARENT:-.}"
+            fi
+          fi
+
+          # Clean up leading ./ if present
+          TARGET_DIR=$(echo "$TARGET_DIR" | sed 's/^\.\///')
+          if [ -z "$TARGET_DIR" ]; then TARGET_DIR="."; fi
+
+          echo "Target project directory: $TARGET_DIR"
+          echo "project_dir=$TARGET_DIR" >> $GITHUB_OUTPUT
+
+      - name: Setup Gradle & Wrapper Execution Parameters
+        run: |
+          cd "${{ steps.setup-dir.outputs.project_dir }}"
+          echo "Current working directory: $(pwd)"
+
+          # Restore debug.keystore if base64 encoded backup exists
+          if [ -f "debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
+            echo "Decoding debug.keystore from base64..."
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ -f "../debug.keystore.base64" ] && [ ! -f "debug.keystore" ]; then
+            echo "Decoding debug.keystore from parent folder..."
+            base64 -d ../debug.keystore.base64 > debug.keystore
+          fi
+
+          # Ensure gradle wrapper exists and is functional
+          if [ ! -f "gradlew" ] || [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "Gradle wrapper or jar missing. Setting up wrapper..."
+            if command -v gradle >/dev/null 2>&1; then
+              gradle wrapper
+            else
+              mkdir -p gradle/wrapper
+              curl -sLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar || true
+            fi
+          fi
+
+          # Grant execution permissions to gradlew
+          if [ -f "gradlew" ]; then
+            chmod +x gradlew
+            echo "gradlew execution permission granted."
+          else
+            echo "Notice: gradlew not found directly, falling back to installed gradle."
+          fi
+
+      - name: Build Debug APK
+        run: |
+          cd "${{ steps.setup-dir.outputs.project_dir }}"
+          if [ -f "./gradlew" ]; then
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
+
+      - name: Save Output APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: |
+            ${{ steps.setup-dir.outputs.project_dir }}/app/build/outputs/apk/debug/*.apk
+            **/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
